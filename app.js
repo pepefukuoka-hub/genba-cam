@@ -437,7 +437,7 @@
         '<div class="pans" hidden><p class="lead">このQRコードを、映す側のカメラで読み取らせてください。</p><canvas class="qr" aria-label="返信用のQRコード"></canvas></div>' +
       '</div>' +
       '<div class="plive" hidden><video playsinline muted autoplay></video><span class="tag"></span><span class="pwarn" hidden></span></div>' +
-      '<div class="row"><button type="button" class="small pfull" hidden>全画面</button><button type="button" class="small prot">90°回転</button><button type="button" class="small pzoom">拡大</button><button type="button" class="small pre">つなぎ直す</button><span class="msg pstat"></span></div>' +
+      '<div class="row"><button type="button" class="small pfull" hidden>全画面</button><button type="button" class="small prot">90°回転</button><button type="button" class="small pzoom" hidden>拡大</button><button type="button" class="small pre">つなぎ直す</button><span class="msg pstat"></span></div>' +
       '<p class="msg ppath"></p><p class="msg pmsg" role="status"></p><pre class="net" hidden></pre>';
     const q = (s) => root.querySelector(s);
     const S = { i, root, pc: null, vs: null, timer: 0, stat: 0 };
@@ -455,17 +455,11 @@
       if (S.pc) { try { S.pc.close(); } catch (e) {} S.pc = null; }
       const lv = q('.plive video'); lv.srcObject = null;
       q('.plive').hidden = true; q('.ppair').hidden = false; q('.pans').hidden = true; q('.pscan').hidden = false; q('details').hidden = false;
-      q('.pfull').hidden = true; q('.pstat').textContent = ''; q('.ppath').textContent = ''; q('.pnet'); msg(''); st('待っています');
+      q('.pfull').hidden = true; q('.pzoom').hidden = true; q('.pstat').textContent = ''; q('.ppath').textContent = ''; q('.pnet'); msg(''); st('待っています');
       const n = q('.net'); n.hidden = true; n.textContent = '';
     }
     q('.pre').onclick = reset;
-    q('.pzoom').onclick = () => {   // この枠だけを、画面いっぱいに広げる(もう一度押すと戻る)
-      const grid = $('dualGrid'), on = !root.classList.contains('big');
-      slots.forEach((o) => { o.root.classList.remove('big'); o.root.querySelector('.pzoom').textContent = '拡大'; });
-      grid.classList.toggle('zoomed', on);
-      if (on) { root.classList.add('big'); q('.pzoom').textContent = '元に戻す'; }
-      setTimeout(() => slots.forEach((o) => o.rot && o.rot.layout()), 50);
-    };
+    q('.pzoom').onclick = () => { setSplit(true); rot.zoomIn(); };   // 2画面のまま大きく並べて、押したほうを拡大する。もう片方は消さない
     async function begin(spec) {
       stopScan(); q('.pscan').hidden = true; q('details').hidden = true; st('接続の準備をしています…'); msg('');
       try {
@@ -474,7 +468,7 @@
         p.onconnectionstatechange = () => {
           const s = p.connectionState;
           if (s === 'connected') {
-            q('.ppair').hidden = true; q('.plive').hidden = false; q('.pfull').hidden = false; rot.layout(); st('見ています'); msg(''); keepAwake(); updateDualState();
+            q('.ppair').hidden = true; q('.plive').hidden = false; q('.pfull').hidden = false; q('.pzoom').hidden = false; rot.layout(); st('見ています'); msg(''); keepAwake(); updateDualState();
             clearInterval(S.stat); let last = null;
             S.stat = setInterval(async () => {
               try {
@@ -523,8 +517,6 @@
     if (!slots.length) { const g = $('dualGrid'); for (let i = 0; i < 2; i++) { const s = makeSlot(i); slots.push(s); g.appendChild(s.root); } }
   }
   function setSplit(on) {   // 2画面のまま、画面いっぱいに並べる。拡大は、左右で別々にできる
-    slots.forEach((o) => { o.root.classList.remove('big'); o.root.querySelector('.pzoom').textContent = '拡大'; });
-    $('dualGrid').classList.remove('zoomed');
     $('dual').classList.toggle('split', on); document.body.classList.toggle('noscroll', on); $('dUnsplit').hidden = !on;
     slots.forEach((o) => o.rot.layout()); setTimeout(() => slots.forEach((o) => o.rot.layout()), 50);
   }
@@ -552,7 +544,7 @@
       const fs = document.fullscreenElement === box || document.webkitFullscreenElement === box;
       const split = !fs && zoomable && !!box.closest('#dual.split');   // 2画面で大きく見ているときは、画面の半分いっぱいを使う
       const vw = video.videoWidth || 16, vh = video.videoHeight || 9, odd = deg % 180 !== 0, asp = odd ? vh / vw : vw / vh;
-      const maxW = fs ? window.innerWidth : (box.parentNode.clientWidth || window.innerWidth - 36), maxH = fs ? window.innerHeight : split ? box.parentNode.clientHeight : window.innerHeight * (box.closest && box.closest('.pane.big') ? 0.86 : 0.72);
+      const maxW = fs ? window.innerWidth : (box.parentNode.clientWidth || window.innerWidth - 36), maxH = fs ? window.innerHeight : split ? box.parentNode.clientHeight : window.innerHeight * 0.72;
       let bw = maxW, bh = bw / asp; if (bh > maxH) { bh = maxH; bw = bh * asp; }
       const w = fs || split ? maxW : bw, h = fs || split ? maxH : bh;
       if (view.bw) { px *= bw / view.bw; py *= bh / view.bh; }
@@ -605,7 +597,7 @@
     video.addEventListener('loadedmetadata', layout); video.addEventListener('resize', layout);
     window.addEventListener('resize', layout); document.addEventListener('fullscreenchange', layout); document.addEventListener('webkitfullscreenchange', layout);
     layout();
-    return { box, layout, full() { const f = box.requestFullscreen || box.webkitRequestFullscreen; if (f) { try { f.call(box); return true; } catch (e) {} } return false; } };
+    return { box, layout, zoomIn() { if (z === 1) zoomTo(2, 0, 0); }, full() { const f = box.requestFullscreen || box.webkitRequestFullscreen; if (f) { try { f.call(box); return true; } catch (e) {} } return false; } };
   }
   const rotMain = makeRot($('remote'), $('rot'), 'genba.rot');
 

@@ -77,8 +77,6 @@ button.mode b { font-size: 19px; }
 button.mode span { font-size: 13px; font-weight: 400; opacity: .9; }
 #prev2 { width: 100%; max-height: 34vh; object-fit: cover; border-radius: 12px; background: #000; }
 #s2Cards { display: flex; flex-direction: column; gap: 12px; }
-#dualGrid.zoomed { grid-template-columns: 1fr !important; }
-#dualGrid.zoomed .pane:not(.big) { display: none; }
 
 em.ipad { font-style: normal; font-size: 22px; font-weight: 800; background: #14081f; color: #fff; border-radius: 8px; padding: 0 10px; margin-left: 6px; letter-spacing: .05em; white-space: nowrap; }
 
