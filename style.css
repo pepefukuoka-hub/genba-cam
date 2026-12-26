@@ -81,3 +81,27 @@ button.mode span { font-size: 13px; font-weight: 400; opacity: .9; }
 #dualGrid.zoomed .pane:not(.big) { display: none; }
 
 em.ipad { font-style: normal; font-size: 22px; font-weight: 800; background: #14081f; color: #fff; border-radius: 8px; padding: 0 10px; margin-left: 6px; letter-spacing: .05em; white-space: nowrap; }
+
+/* 2画面のそれぞれを、別々に拡大する */
+.plive .rbox { touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.plive .rbox.zin, #dual.split .rbox, .plive .rbox:fullscreen { touch-action: none; }
+.zctl { position: absolute; right: 8px; bottom: 8px; z-index: 3; display: flex; gap: 4px; }
+.zctl button { width: auto; min-width: 48px; min-height: 48px; padding: 0 10px; border: 0; border-radius: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 22px; font-weight: 800; touch-action: manipulation; }
+.zctl .zval { font-size: 15px; min-width: 60px; }
+.pwarn { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 2; background: #b3261e; color: #fff; font-weight: 800; border-radius: 8px; padding: 6px 14px; white-space: nowrap; pointer-events: none; }
+.plive .tag { pointer-events: none; }
+
+/* 2画面のまま、画面いっぱいに並べる(横向きは左右、縦向きは上下) */
+body.noscroll { overflow: hidden; }
+#dual.split { position: fixed; inset: 0; z-index: 10; background: #000; gap: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+#dual.split > .bar, #dual.split > .msg { display: none; }
+#dual.split #dualGrid { flex: 1; min-height: 0; gap: 4px; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+@media (orientation: landscape) { #dual.split #dualGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } }
+#dual.split .pane { padding: 0; border: 0; border-radius: 0; background: #000; color: #fff; min-height: 0; overflow: hidden; }
+#dual.split .pane > :not(.plive) { display: none; }
+#dual.split .plive { flex: 1; min-height: 0; overflow: hidden; }
+#dual.split .rbox { border-radius: 0; }
+#dual.split .pane:has(> .plive[hidden])::after { content: "まだ、つながっていません"; margin: auto; }
+#dUnsplit { position: fixed; z-index: 11; left: 50%; transform: translateX(-50%); top: max(8px, env(safe-area-inset-top, 0px)); background: rgba(0,0,0,.6); color: #fff; border-color: rgba(255,255,255,.5); }
+@media (orientation: landscape) { #dual.split .pane:nth-child(2) .tag { left: auto; right: 8px; } }   /* 「戻す」と重ならないようにする */

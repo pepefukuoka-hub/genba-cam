@@ -10,7 +10,7 @@
 <title>現場の目</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
@@ -27,7 +27,7 @@
     <button type="button" class="small" id="addrBtn">住所を調べる(テザリング用)</button>
   </div>
   <pre id="diag" hidden></pre>
-  <p class="msg" id="ver">版 18</p>
+  <p class="msg" id="ver">版 19</p>
 </main>
 
 <!-- 選んだ使い方で、この端末の役目を選ぶ -->
@@ -79,9 +79,11 @@
   <header class="bar">
     <button type="button" class="small" id="dBack">戻る</button>
     <span id="dState">2台のカメラを、つなぎます</span>
+    <button type="button" class="small" id="dSplit" hidden>2画面で大きく見る</button>
   </header>
   <p class="msg">映す側は、2台とも「映す側」を押します。それぞれのQRを、「左」「右」の順に、読み取ってください。</p>
   <div id="dualGrid"></div>
+  <button type="button" class="small" id="dUnsplit" hidden>戻す</button>
 </main>
 
 <!-- 映す側(見る側が2台) -->
@@ -138,6 +140,6 @@
 
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/jsQR.js"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

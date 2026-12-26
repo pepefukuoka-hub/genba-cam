@@ -436,18 +436,18 @@
         '<details><summary>QRコードが読めないとき</summary><textarea rows="2" placeholder="映す側のリンクを貼り付け"></textarea><button type="button" class="small puse">このリンクでつなぐ</button></details>' +
         '<div class="pans" hidden><p class="lead">このQRコードを、映す側のカメラで読み取らせてください。</p><canvas class="qr" aria-label="返信用のQRコード"></canvas></div>' +
       '</div>' +
-      '<div class="plive" hidden><video playsinline muted autoplay></video><span class="tag"></span></div>' +
+      '<div class="plive" hidden><video playsinline muted autoplay></video><span class="tag"></span><span class="pwarn" hidden></span></div>' +
       '<div class="row"><button type="button" class="small pfull" hidden>全画面</button><button type="button" class="small prot">90°回転</button><button type="button" class="small pzoom">拡大</button><button type="button" class="small pre">つなぎ直す</button><span class="msg pstat"></span></div>' +
       '<p class="msg ppath"></p><p class="msg pmsg" role="status"></p><pre class="net" hidden></pre>';
     const q = (s) => root.querySelector(s);
     const S = { i, root, pc: null, vs: null, timer: 0, stat: 0 };
-    const rot = makeRot(q('.plive video'), q('.prot'), 'genba.rot' + i); rot.box.appendChild(q('.tag')); S.rot = rot;
+    const rot = makeRot(q('.plive video'), q('.prot'), 'genba.rot' + i, true); rot.box.appendChild(q('.tag')); rot.box.appendChild(q('.pwarn')); S.rot = rot;
     const nameKey = 'genba.slot' + i;
     try { q('.pname').value = localStorage.getItem(nameKey) || ''; } catch (e) {}
     const tag = () => { q('.tag').textContent = lr + (q('.pname').value ? ' ' + q('.pname').value : ''); };
     q('.pname').addEventListener('input', () => { try { localStorage.setItem(nameKey, q('.pname').value); } catch (e) {} tag(); });
     tag();
-    const st = (t) => { q('.pst').textContent = t; }, msg = (t) => { q('.pmsg').textContent = t; };
+    const st = (t) => { q('.pst').textContent = t; q('.pwarn').textContent = t; q('.pwarn').hidden = t === '見ています'; }, msg = (t) => { q('.pmsg').textContent = t; };   // 切れたことは、映像の上にも出す
     function stopScan() { clearInterval(S.timer); if (S.vs) { S.vs.getTracks().forEach((t) => t.stop()); S.vs = null; } q('.pscanbox').hidden = true; q('.pscan').disabled = false; }
     S.stopScan = stopScan;
     function reset() {
@@ -515,31 +515,93 @@
   }
   function updateDualState() {
     const n = slots.filter((s) => s.pc && s.pc.connectionState === 'connected').length;
+    if (n) $('dSplit').hidden = false;
     $('dState').textContent = n === 2 ? '2台とも、見ています' : n === 1 ? '1台つながっています' : '2台のカメラを、つなぎます';
   }
   function startDual() {
     show('dual');
     if (!slots.length) { const g = $('dualGrid'); for (let i = 0; i < 2; i++) { const s = makeSlot(i); slots.push(s); g.appendChild(s.root); } }
   }
+  function setSplit(on) {   // 2画面のまま、画面いっぱいに並べる。拡大は、左右で別々にできる
+    slots.forEach((o) => { o.root.classList.remove('big'); o.root.querySelector('.pzoom').textContent = '拡大'; });
+    $('dualGrid').classList.remove('zoomed');
+    $('dual').classList.toggle('split', on); document.body.classList.toggle('noscroll', on); $('dUnsplit').hidden = !on;
+    slots.forEach((o) => o.rot.layout()); setTimeout(() => slots.forEach((o) => o.rot.layout()), 50);
+  }
+  $('dSplit').onclick = () => setSplit(true);
+  $('dUnsplit').onclick = () => setSplit(false);
   $('dBack').onclick = () => { location.href = location.pathname; };
 
 
   // ---------- 映像の回転(90度ずつ) ----------
   // 映像を、箱で包んで、回した分だけ、箱の大きさを合わせる。全画面は、箱ごとにする(回転を保つため)
-  function makeRot(video, btn, key) {
+  function makeRot(video, btn, key, zoomable) {
     const box = document.createElement('div'); box.className = 'rbox';
     video.parentNode.insertBefore(box, video); box.appendChild(video);
     let deg = 0; try { deg = (+localStorage.getItem(key) || 0) % 360; } catch (e) {}
+    let z = 1, px = 0, py = 0, view = { w: 0, h: 0, bw: 0, bh: 0 };   // 倍率、ずらし量、見える枠と映像の大きさ
+    const MAXZ = 8;
+    let zLabel = null;
+    const paint = () => {
+      const mx = Math.max(0, (view.bw * z - view.w) / 2), my = Math.max(0, (view.bh * z - view.h) / 2);   // 映像の外まで、ずらさない
+      px = Math.max(-mx, Math.min(mx, px)); py = Math.max(-my, Math.min(my, py));
+      video.style.transform = 'translate(-50%,-50%) translate(' + px + 'px,' + py + 'px) scale(' + z + ') rotate(' + deg + 'deg)';
+      if (zLabel) { zLabel.textContent = z.toFixed(1) + '倍'; box.classList.toggle('zin', z > 1); }
+    };
     const layout = () => {
       const fs = document.fullscreenElement === box || document.webkitFullscreenElement === box;
+      const split = !fs && zoomable && !!box.closest('#dual.split');   // 2画面で大きく見ているときは、画面の半分いっぱいを使う
       const vw = video.videoWidth || 16, vh = video.videoHeight || 9, odd = deg % 180 !== 0, asp = odd ? vh / vw : vw / vh;
-      const maxW = fs ? window.innerWidth : (box.parentNode.clientWidth || window.innerWidth - 36), maxH = fs ? window.innerHeight : window.innerHeight * (box.closest && box.closest('.pane.big') ? 0.86 : 0.72);
+      const maxW = fs ? window.innerWidth : (box.parentNode.clientWidth || window.innerWidth - 36), maxH = fs ? window.innerHeight : split ? box.parentNode.clientHeight : window.innerHeight * (box.closest && box.closest('.pane.big') ? 0.86 : 0.72);
       let bw = maxW, bh = bw / asp; if (bh > maxH) { bh = maxH; bw = bh * asp; }
-      box.style.width = bw + 'px'; box.style.height = bh + 'px';
+      const w = fs || split ? maxW : bw, h = fs || split ? maxH : bh;
+      if (view.bw) { px *= bw / view.bw; py *= bh / view.bh; }
+      view = { w, h, bw, bh };
+      box.style.width = w + 'px'; box.style.height = h + 'px';
       video.style.width = (odd ? bh : bw) + 'px'; video.style.height = (odd ? bw : bh) + 'px';
-      video.style.transform = 'translate(-50%,-50%) rotate(' + deg + 'deg)';
+      paint();
     };
-    if (btn) btn.onclick = () => { deg = (deg + 90) % 360; try { localStorage.setItem(key, String(deg)); } catch (e) {} layout(); };
+    // 拡大: 指2本で広げる・1本でずらす・2回たたくと 2倍/元の大きさ。＋−のボタンでもできる
+    const zoomTo = (nz, cx, cy) => {   // cx, cy は、枠の中心からの位置。そこを動かさずに、大きさを変える
+      nz = Math.max(1, Math.min(MAXZ, nz)); const k = nz / z;
+      px = cx - (cx - px) * k; py = cy - (cy - py) * k; z = nz; paint();
+    };
+    if (zoomable) {
+      const ctl = document.createElement('div'); ctl.className = 'zctl';
+      ctl.innerHTML = '<button type="button" aria-label="小さくする">−</button><button type="button" class="zval" aria-label="元の大きさに戻す"></button><button type="button" aria-label="大きくする">＋</button>';
+      box.appendChild(ctl); const bs = ctl.children; zLabel = bs[1];
+      bs[0].onclick = () => zoomTo(z / 1.5 < 1.05 ? 1 : z / 1.5, 0, 0); bs[1].onclick = () => zoomTo(1, 0, 0); bs[2].onclick = () => zoomTo(z * 1.5, 0, 0);
+      const pts = new Map(); let tap = null, moved = false;
+      const at = (e) => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 }; };
+      box.addEventListener('pointerdown', (e) => {
+        if (ctl.contains(e.target) || (e.pointerType === 'mouse' && e.button)) return;
+        if (!pts.size) moved = false; else { moved = true; tap = null; }
+        pts.set(e.pointerId, { ...at(e), sx: e.clientX, sy: e.clientY }); try { box.setPointerCapture(e.pointerId); } catch (x) {}
+      });
+      box.addEventListener('pointermove', (e) => {
+        const o = pts.get(e.pointerId); if (!o) return; const n = { ...at(e), sx: o.sx, sy: o.sy };
+        if (Math.hypot(e.clientX - o.sx, e.clientY - o.sy) > 10) moved = true;
+        if (pts.size === 1) { px += n.x - o.x; py += n.y - o.y; paint(); }
+        else if (pts.size === 2) {
+          let p = null; pts.forEach((v, id) => { if (id !== e.pointerId) p = v; });
+          const d0 = Math.hypot(o.x - p.x, o.y - p.y), d1 = Math.hypot(n.x - p.x, n.y - p.y), cx = (o.x + p.x) / 2, cy = (o.y + p.y) / 2;
+          if (d0 > 0) zoomTo(z * d1 / d0, cx, cy);
+          px += (n.x - o.x) / 2; py += (n.y - o.y) / 2; paint();
+        }
+        pts.set(e.pointerId, n);
+      });
+      const end = (e) => {
+        if (!pts.delete(e.pointerId) || e.type !== 'pointerup' || moved || pts.size) return;
+        const c = at(e), now = performance.now();
+        if (tap && now - tap.t < 350 && Math.hypot(c.x - tap.x, c.y - tap.y) < 40) { tap = null; if (z > 1) zoomTo(1, 0, 0); else zoomTo(2, c.x, c.y); }
+        else tap = { t: now, x: c.x, y: c.y };
+      };
+      box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+      box.addEventListener('wheel', (e) => { if (!e.ctrlKey && !box.closest('#dual.split')) return; e.preventDefault(); const c = at(e); zoomTo(z * Math.exp(-e.deltaY * 0.002), c.x, c.y); }, { passive: false });
+      box.addEventListener('gesturestart', (e) => e.preventDefault());   // iPhone・iPadで、ページごと拡大されるのを防ぐ
+      box.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+    }
+    if (btn) btn.onclick = () => { deg = (deg + 90) % 360; try { localStorage.setItem(key, String(deg)); } catch (e) {} px = py = 0; layout(); };
     video.addEventListener('loadedmetadata', layout); video.addEventListener('resize', layout);
     window.addEventListener('resize', layout); document.addEventListener('fullscreenchange', layout); document.addEventListener('webkitfullscreenchange', layout);
     layout();
